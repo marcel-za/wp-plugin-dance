@@ -8,6 +8,22 @@ if ( ! defined( 'WP_CLI' ) || ! WP_CLI ) {
 	return;
 }
 
+// Behave like --skip-plugins for this command only, so a broken plugin can't crash it.
+// This works because mu-plugins load before regular plugins.
+if ( array( 'plugin-dance' ) === array_slice( WP_CLI::get_runner()->arguments, 0, 1 ) ) {
+	$plugin_dance_skip = static function () {
+		return array();
+	};
+	add_filter( 'pre_option_active_plugins', $plugin_dance_skip );
+	add_action(
+		'plugins_loaded',
+		static function () use ( $plugin_dance_skip ) {
+			remove_filter( 'pre_option_active_plugins', $plugin_dance_skip );
+		},
+		0
+	);
+}
+
 class Standalone_Plugin_Dance_Command {
 
 	/**
@@ -32,10 +48,10 @@ class Standalone_Plugin_Dance_Command {
 	 *
 	 * ## EXAMPLES
 	 *
-	 *     wp plugin-dance --skip-plugins
-	 *     wp plugin-dance --skip-plugins --method=cli
-	 *     wp plugin-dance --skip-plugins --find-all
-	 *     wp plugin-dance --skip-plugins --url-to-check=https://example.com
+	 *     wp plugin-dance
+	 *     wp plugin-dance --method=cli
+	 *     wp plugin-dance --find-all
+	 *     wp plugin-dance --url-to-check=https://example.com
 	 *
 	 * @when after_wp_load
 	 */
@@ -168,7 +184,7 @@ class Standalone_Plugin_Dance_Command {
 	 * fires 'init' and 'wp_loaded', and checks for PHP fatal errors.
 	 */
 	private function check_cli_boot() {
-		// The child inherits the parent's --skip-plugins flag, so override it or no plugins get tested.
+		// The child inherits the parent's --skip-plugins flag if one was passed, so override it or no plugins get tested.
 		$cmd = 'eval ' . escapeshellarg( 'do_action("wp_loaded"); echo "WP_BOOT_OK";' ) . ' --skip-plugins=__plugin_dance_none__';
 
 		$process = WP_CLI::runcommand(
