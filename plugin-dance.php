@@ -168,7 +168,8 @@ class Standalone_Plugin_Dance_Command {
 	 * fires 'init' and 'wp_loaded', and checks for PHP fatal errors.
 	 */
 	private function check_cli_boot() {
-		$cmd = 'eval ' . escapeshellarg( 'do_action("wp_loaded"); echo "WP_BOOT_OK";' );
+		// The child inherits the parent's --skip-plugins flag, so override it or no plugins get tested.
+		$cmd = 'eval ' . escapeshellarg( 'do_action("wp_loaded"); echo "WP_BOOT_OK";' ) . ' --skip-plugins=__plugin_dance_none__';
 
 		$process = WP_CLI::runcommand(
 			$cmd,
